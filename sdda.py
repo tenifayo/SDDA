@@ -2,64 +2,11 @@ import streamlit as st
 import pandas as pd
 import base64
 from pathlib import Path
-import os
-from typing import TypedDict, Optional, List
-from dotenv import load_dotenv
-from langgraph.graph import StateGraph, END
 from loguru import logger
-from langchain_groq import ChatGroq
 
-from agents.code_generator import code_generator
-from agents.code_executor import code_executor
-from agents.error_checker import error_checker
-from agents.code_refiner import code_refiner
-from agents.final_answer import final_answer
+from agents.workflow import main_agent, llm
 
 
-# 🔧 Load environment and initialize llm
-load_dotenv()
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-llm = ChatGroq(model="openai/gpt-oss-20b", temperature=0.2, api_key=GROQ_API_KEY)
-
-#Define state schema
-class AgentState(TypedDict):
-    column_names: List[str] 
-    task: str
-    data_path: str
-    llm: Optional[object]             
-    code: Optional[str]
-    output: Optional[str]
-    error: Optional[str]
-    image: Optional[str]
-    final_answer: Optional[str]
-
-# Define  graph
-workflow = StateGraph(AgentState)
-
-# Add nodes
-workflow.add_node("Code_Generator", code_generator)
-workflow.add_node("Code_Executor", code_executor)
-workflow.add_node("Error_Checker", error_checker)
-workflow.add_node("Code_Refiner", code_refiner)
-workflow.add_node("Final_Answer", final_answer)
-
-# Add edges
-workflow.add_edge("Code_Generator", "Code_Executor")
-workflow.add_conditional_edges(
-    "Code_Executor",
-    error_checker,
-    {
-        "error": "Code_Refiner",
-        "success": "Final_Answer"
-    }
-)
-workflow.add_edge("Code_Refiner", "Code_Executor")  
-
-workflow.add_edge("Final_Answer", END)
-workflow.set_entry_point("Code_Generator")
-
-# Compile
-main_agent = workflow.compile()
 
 
 #  Streamlit Page Configuration
